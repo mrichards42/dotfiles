@@ -34,6 +34,8 @@ usage.
 Commit all work on the stack's branches. The host pulls committed branches from
 the sandbox, so uncommitted changes never reach the PRs.
 
+If the user asked for a Crit review at the end, note the top branch's commit.
+
 ## The two loops
 
 Two review loops run in parallel, each in a background agent, and each batch of
@@ -67,6 +69,13 @@ Codex round, even past the round limit. If the Codex loop changes code after the
 review loop has ended, run one more review round, within its limit. Once both
 loops have ended, sync the stack again if the last change hasn't been synced.
 
+## Crit review
+
+Only if the user asked for it: once both loops have ended, run the `crit` skill
+on `--range <noted commit>..<top branch>` to show the loops' changes. Handle the
+user's comments like findings until the user approves the review. If the review
+changed code, run one more Codex round after the approval, then sync the stack.
+
 ## Choosing what to address
 
 Address:
@@ -93,7 +102,14 @@ Decline:
 Reply to or hide every open Codex item before the next Codex round. An item left
 open makes the next wait return straight away with the old feedback.
 
-End every reply with `- Claude`, so readers can tell it was written by an agent.
+Write every reply as `Claude:` followed by the text as a block quote, so readers
+can tell it was written by an agent:
+
+```markdown
+Claude:
+
+> Fixed: the parser now skips blank lines.
+```
 
 Never write `@codex` in a reply, because a mention starts a new Codex task. The
 next Codex round's `@codex review` comment is what brings Codex back.

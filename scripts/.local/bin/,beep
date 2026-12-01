@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Play a macOS system sound to get the user's attention.
+#
+# Usage:
+#   ,beep [<sound>]
+#
+# Arguments:
+#   <sound>  System sound name, such as Blow, Glass, or Hero [default: Glass].
+set -euo pipefail
+
+[[ $# -le 1 && ${1:-Glass} =~ ^[A-Za-z]+$ ]] || { echo "usage: ,beep [<sound>]" >&2; exit 2; }
+
+afplay "/System/Library/Sounds/${1:-Glass}.aiff"
