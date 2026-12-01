@@ -1,0 +1,115 @@
+---
+name: codex-review-loop
+description:
+  Take a stack of branches through Codex code review and Claude's own code
+  review, run as two parallel loops. Each loop's findings are fixed or answered
+  as they arrive, and each loop repeats until it changes nothing. Use when the
+  user asks to run Codex review on a stack, get a stack through Codex, or handle
+  Codex feedback on their PRs.
+---
+
+# Codex review loop
+
+The optional argument is the maximum number of rounds for each loop. The default
+is 5.
+
+## The stack
+
+The stack is the current branch, the local branches below it down to `main`, and
+the local branches built on top of it, ordered bottom to top. Print the list
+before starting. The steps below use it wherever they say `<branches>`.
+
+## Tools
+
+The `scripts` MCP server runs these scripts on the host. Each tool takes `args`,
+a list of command-line arguments, and its description gives the full usage.
+
+- `gh_sync_stack` pushes the branches and links them as a stack of PRs.
+- `gh_codex_review` posts a `@codex review` comment on each PR.
+- `gh_codex_feedback` prints one JSON line per PR with a `status` of `open`,
+  `pending` or `clear`, the open Codex feedback, and the unhidden
+  `@codex review` comments under `requests`. Every item has a node ID.
+- `gh_codex_reply` replies to an item, resolves its thread and hides it. It
+  refuses items that Codex didn't write, except `@codex review` comments.
+
+## Before starting
+
+Commit all work on the stack's branches. The host pulls committed branches from
+the sandbox, so uncommitted changes never reach the PRs.
+
+## The two loops
+
+Two review loops run in parallel, each in a background agent, and each batch of
+findings is handled as soon as it arrives.
+
+The Codex loop:
+
+1. Sync the stack with `gh_sync_stack ["--pull=sandbox", <branches>]`. Add
+   `--open` only if the user asked for PRs ready for review.
+2. Request reviews with `gh_codex_review [<branches>]`.
+3. Start a background agent that waits up to 10 minutes for Codex. It calls
+   `gh_codex_feedback ["--timeout=600", <branches>]` and returns every JSON line
+   unchanged.
+4. Handle each PR by its status:
+   - `open`: handle every item in `comments`, `reviews` and `threads`. Then hide
+     each entry in `requests` with `gh_codex_reply [<id>]`.
+   - `pending`: report the PR as stuck, and end the Codex loop.
+   - `clear`: nothing to do.
+
+The review loop:
+
+1. Start a background agent that runs the `code-review` skill once on the whole
+   stack, the diff from `main` to the top branch, and returns its findings.
+2. Handle the findings.
+
+Handle one batch at a time, since both loops change the same stack. Before
+applying a finding, check that the code it refers to hasn't changed since the
+review that produced it. When a batch changes code, start that loop's next
+round. A loop ends when a round changes nothing or it reaches the round limit.
+If the review loop changes code after the Codex loop has ended, run one more
+Codex round, even past the round limit. If the Codex loop changes code after the
+review loop has ended, run one more review round, within its limit. Once both
+loops have ended, sync the stack again if the last change hasn't been synced.
+
+## Choosing what to address
+
+Address:
+
+- a bug in the code the PR changes;
+- another problem in that code, when the fix is in proportion to it.
+
+Decline:
+
+- a new feature;
+- a new abstraction or option;
+- defensive handling for inputs the callers don't produce;
+- a refactor of code outside the PR's change.
+
+## Handling feedback
+
+- A Codex comment or review that reports no issues: hide it with
+  `gh_codex_reply [<id>]`.
+- A finding to address: fix it in the commit that introduced the code and
+  rebuild the stack, without fix-up commits. For a Codex finding, reply with
+  `gh_codex_reply [<id>, "Fixed: <what changed>. - Claude"]`.
+- A finding that is wrong or declined: leave the code as it is. For a Codex
+  finding, reply with the reason, `gh_codex_reply [<id>, "<reason> - Claude"]`.
+
+Reply to or hide every open Codex item before the next Codex round. An item left
+open makes the next wait return straight away with the old feedback.
+
+End every reply with `- Claude`, so readers can tell it was written by an agent.
+
+Never write `@codex` in a reply, because a mention starts a new Codex task. The
+next Codex round's `@codex review` comment is what brings Codex back.
+
+Never merge a PR.
+
+## Report
+
+When the loop stops, report for each PR:
+
+- the number of rounds of each loop;
+- the findings fixed;
+- the findings declined, with the reason, so the user can pick any of them up;
+- anything stuck or still open.
