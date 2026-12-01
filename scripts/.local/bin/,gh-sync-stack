@@ -18,11 +18,11 @@ set -euo pipefail
 
 usage() { echo "usage: ,gh-sync-stack [--pull=<remote>] [--open] <branch>..." >&2; exit 2; }
 
-PULL='' OPEN=() BRANCHES=()
+PULL='' OPEN=() DRAFT=(--draft) BRANCHES=()
 for a in "$@"; do
   case "$a" in
     --pull=?*) PULL=${a#--pull=} ;;
-    --open) OPEN=(--open) ;;
+    --open) OPEN=(--open) DRAFT=() ;;
     -*) usage ;;
     *) BRANCHES+=("$a") ;;
   esac
@@ -39,7 +39,11 @@ unwrap() {
 
 [[ -z $PULL ]] || ,git-sandbox-sync --remote="$PULL" "${BRANCHES[@]}"
 git push --force-with-lease --set-upstream origin "${BRANCHES[@]}"
-gh stack link ${OPEN[@]+"${OPEN[@]}"} "${BRANCHES[@]}"
+if [[ ${#BRANCHES[@]} -gt 1 ]]; then
+  gh stack link ${OPEN[@]+"${OPEN[@]}"} "${BRANCHES[@]}"
+elif ! gh pr view "${BRANCHES[0]}" &>/dev/null; then
+  gh pr create --head "${BRANCHES[0]}" --fill-first ${DRAFT[@]+"${DRAFT[@]}"}
+fi
 
 for branch in "${BRANCHES[@]}"; do
   first=$(gh pr view "$branch" --json commits -q '.commits[0]')
