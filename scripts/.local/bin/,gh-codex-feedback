@@ -4,32 +4,27 @@
 # Open feedback is Codex's unhidden PR comments and review summaries, and the
 # unresolved, unhidden threads it started. A PR's status is "open" if it has
 # any, otherwise "pending" if a "@codex review" comment is unhidden, otherwise
-# "clear". With --timeout, pending PRs are reread every 60 seconds.
+# "clear".
 #
 # Usage:
-#   ,gh-codex-feedback [--timeout=<seconds>] <branch>...
+#   ,gh-codex-feedback <branch>...
 #
 # Arguments:
 #   <branch>  Branches with open PRs.
-#
-# Options:
-#   --timeout=<seconds>  How long to wait on pending PRs [default: 0].
 set -euo pipefail
 
 AUTHOR=chatgpt-codex-connector
 REQUEST='^\s*@codex review\s*$'
 
-usage() { echo "usage: ,gh-codex-feedback [--timeout=<seconds>] <branch>..." >&2; exit 2; }
+usage() { echo "usage: ,gh-codex-feedback <branch>..." >&2; exit 2; }
 
-TIMEOUT=0 waiting=()
+[[ $# -gt 0 ]] || usage
+fields=''
 for a in "$@"; do
-  case "$a" in
-    --timeout=?*) TIMEOUT=${a#--timeout=} ;;
-    -*) usage ;;
-    *) waiting+=("$(gh pr view "$a" --json number -q .number)") ;;
-  esac
+  [[ $a != -* ]] || usage
+  pr=$(gh pr view "$a" --json number -q .number)
+  fields+=" pr$pr: pullRequest(number: $pr) { ...PR }"
 done
-[[ ${#waiting[@]} -gt 0 && $TIMEOUT =~ ^[0-9]+$ ]] || usage
 
 FRAGMENT='
   fragment PR on PullRequest {
@@ -65,28 +60,10 @@ STATUS='
     else "clear" end
   )'
 
-# Read the waiting PRs, print the ones no longer pending and keep waiting on the rest.
-check() {
-  local fields='' query pr prs
-  for pr in "${waiting[@]}"; do fields+=" pr$pr: pullRequest(number: $pr) { ...PR }"; done
-  query="
-    query(\$owner: String!, \$name: String!) {
-      repository(owner: \$owner, name: \$name) { $fields }
-    }
-    $FRAGMENT"
-  prs=$(
-    gh api graphql -F owner='{owner}' -F name='{repo}' -f query="$query" |
-      jq -c --arg AUTHOR "$AUTHOR" --arg REQUEST "$REQUEST" "$STATUS"
-  )
-  jq -c 'select(.status != "pending")' <<<"$prs"
-  pending=$(jq -c 'select(.status == "pending")' <<<"$prs")
-  read -ra waiting <<<"$(jq -j '"\(.number) "' <<<"$pending")"
-}
-
-deadline=$((SECONDS + TIMEOUT))
-check
-while [[ ${#waiting[@]} -gt 0 && $SECONDS -lt $deadline ]]; do
-  sleep "$(( deadline - SECONDS < 60 ? deadline - SECONDS : 60 ))"
-  check
-done
-jq -c . <<<"$pending"
+query="
+  query(\$owner: String!, \$name: String!) {
+    repository(owner: \$owner, name: \$name) { $fields }
+  }
+  $FRAGMENT"
+gh api graphql -F owner='{owner}' -F name='{repo}' -f query="$query" |
+  jq -c --arg AUTHOR "$AUTHOR" --arg REQUEST "$REQUEST" "$STATUS"

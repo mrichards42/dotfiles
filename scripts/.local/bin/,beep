@@ -5,7 +5,7 @@
 #   ,beep [<sound>]
 #
 # Arguments:
-#   <sound>  System sound name, such as Blow, Glass, or Hero [default: Glass].
+#   <sound>  System sound name, such as Glass, Ping or Submarine [default: Glass].
 set -euo pipefail
 
 [[ $# -le 1 && ${1:-Glass} =~ ^[A-Za-z]+$ ]] || { echo "usage: ,beep [<sound>]" >&2; exit 2; }

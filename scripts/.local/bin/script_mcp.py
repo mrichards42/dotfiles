@@ -82,7 +82,6 @@ def register_git_script(path: str, comment: str = "#", **kwargs) -> None:
 
 # == Scripts =================================================================
 
-
 register_git_script("~/.local/bin/,gh-sync-stack", annotations={"idempotentHint": True})
 register_git_script("~/.local/bin/,gh-codex-review", annotations={"destructiveHint": False})
 register_git_script("~/.local/bin/,gh-codex-feedback", annotations={"readOnlyHint": True})
@@ -90,7 +89,6 @@ register_git_script("~/.local/bin/,gh-codex-reply", annotations={"destructiveHin
 register_git_script("~/.local/bin/,git-sandbox-sync", annotations={"idempotentHint": True, "openWorldHint": False})
 
 register_script("~/.local/bin/,beep", annotations={"readOnlyHint": True, "openWorldHint": False})
-
 
 
 # # Typed arguments instead of a free-form list, in place of the script's

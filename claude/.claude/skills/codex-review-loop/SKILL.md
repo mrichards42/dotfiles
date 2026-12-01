@@ -36,6 +36,13 @@ the sandbox, so uncommitted changes never reach the PRs.
 
 If the user asked for a Crit review at the end, note the top branch's commit.
 
+Then call `gh_codex_feedback` on the stack's branches that have PRs. The first
+Codex round starts each PR where it already is:
+
+- `open`: handle its feedback, at step 4.
+- `pending`: wait for Codex, at step 3.
+- `clear`, or no PR yet: sync and request a review, at step 1.
+
 ## The two loops
 
 Two review loops run in parallel, each in a background agent, and each batch of
@@ -46,8 +53,9 @@ The Codex loop:
 1. Sync the stack with `gh_sync_stack`, pulling from the `sandbox` remote. Open
    the PRs ready for review only if the user asked for it.
 2. Request reviews with `gh_codex_review`.
-3. Start a background agent that waits up to 10 minutes for Codex with
-   `gh_codex_feedback` and returns its output unchanged.
+3. Start a background agent that waits up to 10 minutes for Codex. Every minute,
+   it runs a background `sleep 60`, then calls `gh_codex_feedback` for the PRs
+   still `pending`. It returns each PR's last output unchanged.
 4. Handle each PR by its status:
    - `open`: handle every piece of open feedback. Then hide the PR's
      `@codex review` comments with `gh_codex_reply`.
