@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Print each PR's open Codex feedback as a line of JSON.
+#
+# Open feedback is Codex's unhidden PR comments and review summaries, and the
+# unresolved, unhidden threads it started. A PR's status is "open" if it has
+# any, otherwise "pending" if a "@codex review" comment is unhidden, otherwise
+# "clear". With --timeout, pending PRs are reread every 60 seconds.
+#
+# Usage:
+#   ,gh-codex-feedback [--timeout=<seconds>] <pr>...
+#
+# Arguments:
+#   <pr>  PR number, URL or branch in the current repository.
+#
+# Options:
+#   --timeout=<seconds>  How long to wait on pending PRs [default: 0].
+set -euo pipefail
+
+AUTHOR=chatgpt-codex-connector
+REQUEST='^\s*@codex review\s*$'
+
+usage() { echo "usage: ,gh-codex-feedback [--timeout=<seconds>] <pr>..." >&2; exit 2; }
+
+TIMEOUT=0 waiting=()
+for a in "$@"; do
+  case "$a" in
+    --timeout=?*) TIMEOUT=${a#--timeout=} ;;
+    -*) usage ;;
+    *) waiting+=("$(gh pr view "$a" --json number -q .number)") ;;
+  esac
+done
+[[ ${#waiting[@]} -gt 0 && $TIMEOUT =~ ^[0-9]+$ ]] || usage
+
+FRAGMENT='
+  fragment PR on PullRequest {
+    number title url headRefName
+    comments(last: 100) { nodes { id author { login } body url isMinimized } }
+    reviews(last: 50) { nodes { id author { login } body url isMinimized } }
+    reviewThreads(first: 100) {
+      nodes {
+        id isResolved isOutdated path line
+        comments(first: 50) { nodes { id author { login } body url isMinimized } }
+      }
+    }
+  }'
+
+# Each PR with its open feedback, unhidden review requests and status.
+STATUS='
+  def open: .author.login == $AUTHOR and (.isMinimized | not);
+  def request: (.isMinimized | not) and (.body // "" | test($REQUEST));
+  .data.repository[]
+  | {
+    number, title, url, branch: .headRefName,
+    comments: [.comments.nodes[] | select(open)],
+    reviews: [.reviews.nodes[] | select(open and .body != "")],
+    threads: [
+      .reviewThreads.nodes[] | .comments = .comments.nodes
+      | select((.isResolved | not) and (.comments[0] | open))
+    ],
+    requests: [.comments.nodes[] | select(request) | {id, url}]
+  }
+  | .status = (
+    if .comments + .reviews + .threads != [] then "open"
+    elif .requests != [] then "pending"
+    else "clear" end
+  )'
+
+# Read the waiting PRs, print the ones no longer pending and keep waiting on the rest.
+check() {
+  local fields='' query pr prs
+  for pr in "${waiting[@]}"; do fields+=" pr$pr: pullRequest(number: $pr) { ...PR }"; done
+  query="
+    query(\$owner: String!, \$name: String!) {
+      repository(owner: \$owner, name: \$name) { $fields }
+    }
+    $FRAGMENT"
+  prs=$(
+    gh api graphql -F owner='{owner}' -F name='{repo}' -f query="$query" |
+      jq -c --arg AUTHOR "$AUTHOR" --arg REQUEST "$REQUEST" "$STATUS"
+  )
+  jq -c 'select(.status != "pending")' <<<"$prs"
+  pending=$(jq -c 'select(.status == "pending")' <<<"$prs")
+  read -ra waiting <<<"$(jq -j '"\(.number) "' <<<"$pending")"
+}
+
+deadline=$((SECONDS + TIMEOUT))
+check
+while [[ ${#waiting[@]} -gt 0 && $SECONDS -lt $deadline ]]; do
+  sleep "$(( deadline - SECONDS < 60 ? deadline - SECONDS : 60 ))"
+  check
+done
+jq -c . <<<"$pending"

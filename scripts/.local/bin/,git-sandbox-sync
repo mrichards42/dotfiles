@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Force-update local branches to match the sandbox remote.
+#
+# The checked-out branch is hard reset unless it has uncommitted changes. Stops
+# at the first branch it can't update.
+#
+# Usage:
+#   ,git-sandbox-sync [--remote=<name>] <branch>...
+#
+# Options:
+#   --remote=<name>  Remote to fetch from [default: sandbox].
+set -euo pipefail
+
+usage() { echo "usage: ,git-sandbox-sync [--remote=<name>] <branch>..." >&2; exit 2; }
+
+REMOTE=sandbox BRANCHES=()
+for a in "$@"; do
+  case "$a" in
+    --remote=?*) REMOTE=${a#--remote=} ;;
+    -*) usage ;;
+    *) BRANCHES+=("$a") ;;
+  esac
+done
+[[ ${#BRANCHES[@]} -gt 0 ]] || usage
+
+git fetch --prune "$REMOTE"
+current=$(git branch --show-current)
+for b in "${BRANCHES[@]}"; do
+  src=refs/remotes/$REMOTE/$b
+  if [[ $b == "$current" ]]; then
+    if [[ -n $(git status --porcelain --untracked-files=no) ]]; then
+      echo "can't update $b: uncommitted changes" >&2
+      exit 1
+    fi
+    git reset -q --hard "$src"
+  else
+    git branch -f "$b" "$src" >/dev/null
+  fi
+  echo "synced $b -> $(git rev-parse --short "$src")"
+done

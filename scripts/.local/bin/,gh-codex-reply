@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Reply to Codex feedback, then resolve and hide it.
+#
+# A thread reply goes in the thread; any other reply is posted as a PR comment.
+# Refuses anything not written by Codex, except "@codex review" comments.
+#
+# Usage:
+#   ,gh-codex-reply <id> [<body>]
+#
+# Arguments:
+#   <id>    Thread, PR comment or review node ID from ,gh-codex-feedback.
+#   <body>  Reply text. Without it, nothing is posted.
+set -euo pipefail
+
+AUTHOR=chatgpt-codex-connector
+REQUEST='^\s*@codex review\s*$'
+
+usage() { echo "usage: ,gh-codex-reply <id> [<body>]" >&2; exit 2; }
+
+[[ $# -ge 1 && $# -le 2 ]] || usage
+ID=$1 BODY=${2:-}
+
+graphql() { gh api graphql -f query="$1" "${@:2}"; }
+
+node=$(
+  graphql '
+    query($id: ID!) {
+      node(id: $id) {
+        __typename
+        ... on PullRequestReviewThread { comments(first: 1) { nodes { id author { login } } } }
+        ... on IssueComment { author { login } body issue { id } }
+        ... on PullRequestReview { author { login } pullRequest { id } }
+      }
+    }' -f id="$ID" --jq '.data.node'
+)
+
+allowed=$(
+  jq --arg AUTHOR "$AUTHOR" --arg REQUEST "$REQUEST" '
+    (.comments.nodes[0] // .).author.login == $AUTHOR
+    or (.__typename == "IssueComment" and (.body // "" | test($REQUEST)))' <<<"$node"
+)
+if [[ $allowed != true ]]; then
+  echo "refusing $ID: not from $AUTHOR or a review request" >&2
+  exit 1
+fi
+
+reply=$([[ -n $BODY ]] && echo true || echo false)
+case $(jq -r .__typename <<<"$node") in
+  PullRequestReviewThread)
+    comment=$(jq -r '.comments.nodes[0].id' <<<"$node")
+    graphql '
+      mutation($thread: ID!, $comment: ID!, $body: String!, $reply: Boolean!) {
+        reply: addPullRequestReviewThreadReply(
+          input: {pullRequestReviewThreadId: $thread, body: $body}
+        ) @include(if: $reply) { clientMutationId }
+        resolve: resolveReviewThread(input: {threadId: $thread}) { clientMutationId }
+        hide: minimizeComment(
+          input: {subjectId: $comment, classifier: RESOLVED}
+        ) { clientMutationId }
+      }' -f thread="$ID" -f comment="$comment" -f body="$BODY" -F reply="$reply" >/dev/null
+    ;;
+  IssueComment | PullRequestReview)
+    pr=$(jq -r '(.issue // .pullRequest).id' <<<"$node")
+    graphql '
+      mutation($pr: ID!, $comment: ID!, $body: String!, $reply: Boolean!) {
+        reply: addComment(
+          input: {subjectId: $pr, body: $body}
+        ) @include(if: $reply) { clientMutationId }
+        hide: minimizeComment(
+          input: {subjectId: $comment, classifier: RESOLVED}
+        ) { clientMutationId }
+      }' -f pr="$pr" -f comment="$ID" -f body="$BODY" -F reply="$reply" >/dev/null
+    ;;
+esac
+
+echo "resolved $ID"

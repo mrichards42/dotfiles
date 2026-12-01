@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Ask Codex to review PRs by commenting "@codex review" on each.
+#
+# Usage:
+#   ,gh-codex-review <pr>...
+#
+# Arguments:
+#   <pr>  PR number, URL or branch in the current repository.
+set -euo pipefail
+
+usage() { echo "usage: ,gh-codex-review <pr>..." >&2; exit 2; }
+
+[[ $# -gt 0 ]] || usage
+for a in "$@"; do [[ $a != -* ]] || usage; done
+
+for pr in "$@"; do
+  gh pr comment "$pr" --body '@codex review'
+done
