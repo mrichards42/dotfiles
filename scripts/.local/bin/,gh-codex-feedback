@@ -34,12 +34,12 @@ done
 FRAGMENT='
   fragment PR on PullRequest {
     number title url headRefName
-    comments(last: 100) { nodes { id author { login } body url isMinimized } }
-    reviews(last: 50) { nodes { id author { login } body url isMinimized } }
+    comments(last: 100) { nodes { id author { login } body url createdAt isMinimized } }
+    reviews(last: 50) { nodes { id author { login } body url submittedAt isMinimized } }
     reviewThreads(first: 100) {
       nodes {
         id isResolved isOutdated path line
-        comments(first: 50) { nodes { id author { login } body url isMinimized } }
+        comments(first: 50) { nodes { id author { login } body url createdAt isMinimized } }
       }
     }
   }'
@@ -57,7 +57,7 @@ STATUS='
       .reviewThreads.nodes[] | .comments = .comments.nodes
       | select((.isResolved | not) and (.comments[0] | open))
     ],
-    requests: [.comments.nodes[] | select(request) | {id, url}]
+    requests: [.comments.nodes[] | select(request) | {id, url, createdAt}]
   }
   | .status = (
     if .comments + .reviews + .threads != [] then "open"
