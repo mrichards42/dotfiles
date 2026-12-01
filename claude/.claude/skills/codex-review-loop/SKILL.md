@@ -17,20 +17,17 @@ is 5.
 
 The stack is the current branch, the local branches below it down to `main`, and
 the local branches built on top of it, ordered bottom to top. Print the list
-before starting. The steps below use it wherever they say `<branches>`.
+before starting.
 
 ## Tools
 
-The `scripts` MCP server runs these scripts on the host. Each tool takes `args`,
-a list of command-line arguments, and its description gives the full usage.
+An MCP server on the host provides these tools. Their descriptions give the
+usage.
 
 - `gh_sync_stack` pushes the branches and links them as a stack of PRs.
-- `gh_codex_review` posts a `@codex review` comment on each PR.
-- `gh_codex_feedback` prints one JSON line per PR with a `status` of `open`,
-  `pending` or `clear`, the open Codex feedback, and the unhidden
-  `@codex review` comments under `requests`. Every item has a node ID.
-- `gh_codex_reply` replies to an item, resolves its thread and hides it. It
-  refuses items that Codex didn't write, except `@codex review` comments.
+- `gh_codex_review` asks Codex to review each PR.
+- `gh_codex_feedback` reports each PR's open Codex feedback and status.
+- `gh_codex_reply` replies to a Codex item, resolves its thread and hides it.
 
 ## Before starting
 
@@ -44,15 +41,14 @@ findings is handled as soon as it arrives.
 
 The Codex loop:
 
-1. Sync the stack with `gh_sync_stack ["--pull=sandbox", <branches>]`. Add
-   `--open` only if the user asked for PRs ready for review.
-2. Request reviews with `gh_codex_review [<branches>]`.
-3. Start a background agent that waits up to 10 minutes for Codex. It calls
-   `gh_codex_feedback ["--timeout=600", <branches>]` and returns every JSON line
-   unchanged.
+1. Sync the stack with `gh_sync_stack`, pulling from the `sandbox` remote. Open
+   the PRs ready for review only if the user asked for it.
+2. Request reviews with `gh_codex_review`.
+3. Start a background agent that waits up to 10 minutes for Codex with
+   `gh_codex_feedback` and returns its output unchanged.
 4. Handle each PR by its status:
-   - `open`: handle every item in `comments`, `reviews` and `threads`. Then hide
-     each entry in `requests` with `gh_codex_reply [<id>]`.
+   - `open`: handle every piece of open feedback. Then hide the PR's
+     `@codex review` comments with `gh_codex_reply`.
    - `pending`: report the PR as stuck, and end the Codex loop.
    - `clear`: nothing to do.
 
@@ -87,13 +83,12 @@ Decline:
 
 ## Handling feedback
 
-- A Codex comment or review that reports no issues: hide it with
-  `gh_codex_reply [<id>]`.
+- A Codex comment or review that reports no issues: hide it without a reply.
 - A finding to address: fix it in the commit that introduced the code and
   rebuild the stack, without fix-up commits. For a Codex finding, reply with
-  `gh_codex_reply [<id>, "Fixed: <what changed>. - Claude"]`.
+  what changed.
 - A finding that is wrong or declined: leave the code as it is. For a Codex
-  finding, reply with the reason, `gh_codex_reply [<id>, "<reason> - Claude"]`.
+  finding, reply with the reason.
 
 Reply to or hide every open Codex item before the next Codex round. An item left
 open makes the next wait return straight away with the old feedback.

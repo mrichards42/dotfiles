@@ -2,17 +2,17 @@
 # Ask Codex to review PRs by commenting "@codex review" on each.
 #
 # Usage:
-#   ,gh-codex-review <pr>...
+#   ,gh-codex-review <branch>...
 #
 # Arguments:
-#   <pr>  PR number, URL or branch in the current repository.
+#   <branch>  Branches with open PRs.
 set -euo pipefail
 
-usage() { echo "usage: ,gh-codex-review <pr>..." >&2; exit 2; }
+usage() { echo "usage: ,gh-codex-review <branch>..." >&2; exit 2; }
 
 [[ $# -gt 0 ]] || usage
 for a in "$@"; do [[ $a != -* ]] || usage; done
 
-for pr in "$@"; do
-  gh pr comment "$pr" --body '@codex review'
+for branch in "$@"; do
+  gh pr comment "$branch" --body '@codex review'
 done

@@ -7,10 +7,10 @@
 # "clear". With --timeout, pending PRs are reread every 60 seconds.
 #
 # Usage:
-#   ,gh-codex-feedback [--timeout=<seconds>] <pr>...
+#   ,gh-codex-feedback [--timeout=<seconds>] <branch>...
 #
 # Arguments:
-#   <pr>  PR number, URL or branch in the current repository.
+#   <branch>  Branches with open PRs.
 #
 # Options:
 #   --timeout=<seconds>  How long to wait on pending PRs [default: 0].
@@ -19,7 +19,7 @@ set -euo pipefail
 AUTHOR=chatgpt-codex-connector
 REQUEST='^\s*@codex review\s*$'
 
-usage() { echo "usage: ,gh-codex-feedback [--timeout=<seconds>] <pr>..." >&2; exit 2; }
+usage() { echo "usage: ,gh-codex-feedback [--timeout=<seconds>] <branch>..." >&2; exit 2; }
 
 TIMEOUT=0 waiting=()
 for a in "$@"; do
