@@ -24,7 +24,8 @@ before starting.
 An MCP server on the host provides these tools. Their descriptions give the
 usage.
 
-- `gh_sync_stack` pushes the branches and links them as a stack of PRs.
+- `gh_sync_stack` pushes the branches, and with `--link` links them as a stack
+  of PRs.
 - `gh_codex_review` asks Codex to review each PR.
 - `gh_codex_feedback` reports each PR's open Codex feedback and status.
 - `gh_codex_reply` replies to a Codex item, resolves its thread and hides it.
@@ -50,8 +51,10 @@ findings is handled as soon as it arrives.
 
 The Codex loop:
 
-1. Sync the stack with `gh_sync_stack`, pulling from the `sandbox` remote. Open
-   the PRs ready for review only if the user asked for it.
+1. Sync the stack with `gh_sync_stack`, pulling from the `sandbox` remote. Pass
+   only the branches that changed. Pass the whole stack with `--link` when a
+   branch has no PR yet. Open the PRs ready for review only if the user asked
+   for it.
 2. Request reviews with `gh_codex_review`.
 3. Start a background agent that waits up to 10 minutes for Codex. Every minute,
    it runs a background `sleep 60`, then calls `gh_codex_feedback` for the PRs

@@ -1,27 +1,30 @@
 #!/usr/bin/env bash
-# Push branches and link them as a stack of PRs on GitHub.
+# Push branches of a stack of PRs on GitHub, and optionally link them.
 #
 # Every run resets each PR's title and body to its first commit's message,
 # minus Co-Authored-By lines. Bodies are unwrapped with prettier when it's
 # installed, since GitHub renders newlines as line breaks.
 #
 # Usage:
-#   ,gh-sync-stack [--pull=<remote>] [--open] <branch>...
+#   ,gh-sync-stack [--pull=<remote>] [--link] [--open] <branch>...
 #
 # Arguments:
-#   <branch>         The whole stack, bottom to top.
+#   <branch>         Branches of one stack, bottom to top.
 #
 # Options:
 #   --pull=<remote>  Run ,git-sandbox-sync from <remote> first.
+#   --link           Link the branches as a stack, creating missing PRs.
+#                    Pass the whole stack.
 #   --open           Open new PRs ready for review instead of as drafts.
 set -euo pipefail
 
-usage() { echo "usage: ,gh-sync-stack [--pull=<remote>] [--open] <branch>..." >&2; exit 2; }
+usage() { echo "usage: ,gh-sync-stack [--pull=<remote>] [--link] [--open] <branch>..." >&2; exit 2; }
 
-PULL='' OPEN=() DRAFT=(--draft) BRANCHES=()
+PULL='' LINK='' OPEN=() DRAFT=(--draft) BRANCHES=()
 for a in "$@"; do
   case "$a" in
     --pull=?*) PULL=${a#--pull=} ;;
+    --link) LINK=1 ;;
     --open) OPEN=(--open) DRAFT=() ;;
     -*) usage ;;
     *) BRANCHES+=("$a") ;;
@@ -39,9 +42,9 @@ unwrap() {
 
 [[ -z $PULL ]] || ,git-sandbox-sync --remote="$PULL" "${BRANCHES[@]}"
 git push --force-with-lease --set-upstream origin "${BRANCHES[@]}"
-if [[ ${#BRANCHES[@]} -gt 1 ]]; then
+if [[ -n $LINK && ${#BRANCHES[@]} -gt 1 ]]; then
   gh stack link ${OPEN[@]+"${OPEN[@]}"} "${BRANCHES[@]}"
-elif ! gh pr view "${BRANCHES[0]}" &>/dev/null; then
+elif [[ ${#BRANCHES[@]} -eq 1 ]] && ! gh pr view "${BRANCHES[0]}" &>/dev/null; then
   gh pr create --head "${BRANCHES[0]}" --fill-first ${DRAFT[@]+"${DRAFT[@]}"}
 fi
 
