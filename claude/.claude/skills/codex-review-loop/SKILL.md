@@ -13,6 +13,9 @@ description:
 The optional arguments are the maximum number of rounds for each loop, 5 by
 default, and `attended`.
 
+Until the report, post in chat only what the user needs to decide, each with
+enough context to decide it. Record everything else for the report.
+
 ## Stage
 
 Unattended unless the arguments include `attended` or the user says they're

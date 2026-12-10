@@ -20,6 +20,9 @@ diff from the default branch. Each fix goes in the earliest commit where it
 holds. Settled decisions are what the user has decided, in this conversation or
 earlier.
 
+Until the report, post in chat only what the user needs to decide, each with
+enough context to decide it. Record everything else for the report.
+
 ## Stage
 
 Unattended unless the arguments include `attended` or the user says they're
