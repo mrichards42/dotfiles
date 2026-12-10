@@ -10,8 +10,27 @@ description:
 
 # Codex review loop
 
-The optional argument is the maximum number of rounds for each loop. The default
-is 5.
+The optional arguments are the maximum number of rounds for each loop, 5 by
+default, and `attended`.
+
+## Stage
+
+Unattended unless the arguments include `attended` or the user says they're
+reading the code.
+
+- **Unattended:** polish as far as you can without the user. Apply everything
+  that holds up, including restructuring and removing concepts. Where this skill
+  says to ask the user, take the conservative option instead (keep the code or
+  the existing model, or reject the edge case), record it, and continue.
+- **Attended:** note each branch's commit first. Apply on your own the fix the
+  user would expect from the finding, within one file. Propose, with options and
+  a recommendation, anything that adds or removes a concept, changes behavior
+  other code relies on, or renames or moves code across files or commits. Ask
+  once per round.
+
+End the report with the handoff. Unattended: the decisions made without the
+user. Attended: a `git range-diff` command from the noted commits, for the user
+to run.
 
 ## The stack
 
@@ -21,8 +40,7 @@ before starting.
 
 ## Tools
 
-An MCP server on the host provides these tools. Their descriptions give the
-usage.
+These host MCP tools document their own usage:
 
 - `gh_sync_stack` pushes the branches, and with `--link` links them as a stack
   of PRs.
@@ -32,13 +50,12 @@ usage.
 
 ## Before starting
 
-Commit all work on the stack's branches. The host pulls committed branches from
-the sandbox, so uncommitted changes never reach the PRs.
+Commit all work on the stack's branches: the host pulls only committed work.
 
 If the user asked for a Crit review at the end, note the top branch's commit.
 
-Then call `gh_codex_feedback` on the stack's branches that have PRs. The first
-Codex round starts each PR where it already is:
+Call `gh_codex_feedback` on the branches with PRs, and start each PR's first
+Codex round where it is:
 
 - `open`: handle its feedback, at step 4.
 - `pending`: wait for Codex, at step 3.
@@ -46,8 +63,7 @@ Codex round starts each PR where it already is:
 
 ## The two loops
 
-Two review loops run in parallel, each in a background agent, and each batch of
-findings is handled as soon as it arrives.
+Two loops run in parallel in background agents; handle each batch as it arrives.
 
 The Codex loop:
 
@@ -106,15 +122,16 @@ Decline:
 - A Codex comment or review that reports no issues: hide it without a reply.
 - A finding to address: fix it in the commit that introduced the code and
   rebuild the stack, without fix-up commits. For a Codex finding, reply with
-  what changed.
+  what changed. When attended and the fix exceeds the stage, draft the reply and
+  ask the user before posting or changing anything.
 - A finding that is wrong or declined: leave the code as it is. For a Codex
   finding, reply with the reason.
 
 Reply to or hide every open Codex item before the next Codex round. An item left
 open makes the next wait return straight away with the old feedback.
 
-Write every reply as `Claude:` followed by the text as a block quote, so readers
-can tell it was written by an agent:
+Write every reply as `Claude:` and a block quote, so readers can tell an agent
+wrote it:
 
 ```markdown
 Claude:
@@ -122,16 +139,11 @@ Claude:
 > Fixed: the parser now skips blank lines.
 ```
 
-Never write `@codex` in a reply, because a mention starts a new Codex task. The
-next Codex round's `@codex review` comment is what brings Codex back.
+Never write `@codex` in a reply: a mention starts a new Codex task.
 
 Never merge a PR.
 
 ## Report
 
-When the loop stops, report for each PR:
-
-- the number of rounds of each loop;
-- the findings fixed;
-- the findings declined, with the reason, so the user can pick any of them up;
-- anything stuck or still open.
+For each PR, report each loop's rounds, the findings fixed, the findings
+declined and why, and anything stuck or open. End with the handoff.
