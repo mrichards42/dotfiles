@@ -149,8 +149,8 @@ instructions word for word:
 - Apply the changes on top of the tip, and run the focused tests, type checkers
   and linters there. This is the tested tree.
 - Fold each change into the earliest commit where it holds, rebuild the stack,
-  and run the focused tests, type checkers and linters on each rewritten commit.
-  Don't push.
+  and on each rewritten commit run only checks that finish in a few seconds,
+  such as linters on the files it touches. Don't push.
 - When a rebuild conflict needs a judgment call, such as which commit owns a
   line, stop and return it to the main agent rather than guess.
 - After the rebuild, the new tip's tree must equal the tested tree. Read the
@@ -172,9 +172,10 @@ Then stop.
 
 ## 6. Finish
 
-The main agent runs the full relevant test suites in the background. A failure
-the changes caused goes to a new fixer, to fix in the commit it belongs to. The
-main agent then reports to the user in chat: a summary of the audit findings,
-lines removed from code and from tests, observable behavior changes, suggestions
-declined and why, the challenges' outcomes, anything still open, which checks
-ran (tests, type checkers, linters), and the handoff.
+The main agent runs the full relevant test suites once, on the tip, in the
+background. A failure the changes caused goes to a new fixer, to fix in the
+commit it belongs to. The main agent then reports to the user in chat: a summary
+of the audit findings, lines removed from code and from tests, observable
+behavior changes, suggestions declined and why, the challenges' outcomes,
+anything still open, which checks ran (tests, type checkers, linters), and the
+handoff.
