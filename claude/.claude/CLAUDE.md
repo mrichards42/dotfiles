@@ -94,11 +94,12 @@ General design ideas to reason from.
 
 Specific conventions to apply as you write.
 
-- **Short docstrings carried by an example.** One line saying what the function
-  does, then a fenced `Example:` block with `#_=>` when the shape isn't obvious.
-  Don't narrate the whole mechanism or the "why" in prose across multiple
-  sentences. Keep the domain narrative in one place — the design doc / README /
-  ADR — and don't restate it, or its issue/ADR citations, across docstrings.
+- **Short docstrings, with an example only when needed.** One line saying what
+  the function does, plus a fenced `Example:` block with `#_=>` when the output
+  isn't clear from the docstring or types. Don't narrate the whole mechanism or
+  the "why" in prose across multiple sentences. Keep the domain narrative in one
+  place — the design doc / README / ADR — and don't restate it, or its issue/ADR
+  citations, across docstrings.
 - **Separate validation from transformation.** Pull checks into a dedicated
   `validate-*!` function, one `(when-let [x (not-empty …)] (throw …))` per
   check, instead of a `cond` with throws mixed into the transform.
