@@ -34,10 +34,10 @@ reading the code.
   the existing model, or reject the edge case), record it, and continue. A
   question settled this way counts as answered.
 - **Attended:** the main agent notes each branch's commit first. It takes on its
-  own the fix the user would expect from the finding, within one file. It
-  proposes, with options and a recommendation, anything that adds or removes a
-  concept, changes behavior other code relies on, or renames or moves code
-  across files or commits, and asks once per round.
+  own the fix the user would expect from the finding, within one file plus its
+  tests. It proposes, with options and a recommendation, anything that adds or
+  removes a concept, changes behavior other code relies on, or renames or moves
+  code across files or commits, and asks once per round.
 
 When a finding has several possible fixes, size each by the code it leaves
 behind, including the changes it forces elsewhere. Attended: take the smallest,
@@ -52,7 +52,8 @@ to run.
 
 The main agent writes a one-line defense for each new function, branch, check,
 option and doc paragraph, for the challenger's brief only. "It seemed safer" or
-"it might be needed" isn't a defense.
+"it might be needed" isn't a defense. Defenses cover only code in the target's
+commit range.
 
 New concepts and abstractions come first: a kind of field, flag, option or
 vocabulary, a layer or a mechanism. They need the most defense, since every
@@ -93,27 +94,64 @@ after sketch, why behavior is unchanged, and lines saved. Before calling
 something dead, it searches the tests and every caller.
 
 1. **Does it match the rest of the file?** Compare layout, naming, docstrings,
-   validation, control and data flow, and idioms with the code already there,
-   and with any coding standards the repo documents for those directories.
-2. **Can it be simpler?** Look for wrappers that only forward, code an existing
-   helper covers, paths that differ only in a parameter, duplicated data or
-   definitions (including across repos), and docs that restate code or docs.
-3. **Is it too defensive?** Look for checks for inputs callers can't produce,
-   fallbacks for impossible states, and keys nothing reads. Keep validation that
-   turns a silent wrong result into an error at a public boundary.
+   definition order, validation, control and data flow, and idioms with the code
+   already there, the language's conventions, and any coding standards the repo
+   documents for those directories.
+2. **Can it be simpler?** Look for:
+   - wrappers that only forward, and aliases that only rename
+   - code an existing helper covers
+   - paths that differ only in a parameter, and families of near-duplicate
+     helpers
+   - a function that branches on the same condition more than once
+   - parallel paths that do the same steps in a different order without saying
+     why
+   - a single-use helper that is one check and whose name adds nothing
+   - duplicated data or definitions, including across repos
+   - type workarounds a plainer form doesn't need
+   - docs that restate the code or other docs, including an example whose output
+     the docstring or types already make clear
+   - a restructuring that moves code without making it shorter or clearer
+3. **Is it too defensive?** Parse or validate input once, at the boundary where
+   it enters, and let internal functions trust data that has already passed it.
+   Where the language has types, internal functions take the parsed or validated
+   type, so they can't receive raw input. A new type for this is a new concept,
+   so it goes to the user. Look for:
+   - checks scattered through internal code
+   - checks for inputs callers can't produce
+   - fallbacks for impossible states
+   - a relaxed check or widened default that lets a refused input through
+     silently
+   - an error message that names the helper that checks the rule, not the rule
+     broken
 4. **Does the text still describe the code?** Search docs, design records,
    docstrings, comments, test titles, fixtures, and commit and PR messages for
-   the names, rules and behavior the change removed or renamed.
+   the names, rules and behavior the change removed or renamed. Check claims
+   about other systems, libraries or standards against their documentation. Look
+   for text describing behavior the change doesn't build, and an interim state
+   written as if it were the design.
 5. **Does each name say what it holds?** All of it, in the domain terms the
    surrounding code uses, with renames carried to every caller, fixture and doc.
-6. **Is each piece in the right place?** Generic seams belong in shared code and
-   domain detail in the caller. A special case layered on shared code, or a rule
-   a consumer computes that the data's owner should serve, belongs deeper; name
-   the deeper change. Check it's in the right commit, and that it serves an
-   existing caller. Trim code nothing uses, unless there's evidence it's
-   planned: the user said so, or a doc, ticket, TODO or commit message names the
-   need. Keep planned code. When code looks built for a later need but has no
-   evidence either way, ask the user.
+   Avoid a term with several meanings in the domain or the codebase. Names of
+   the same kind take the same form, and parallel functions get parallel names.
+6. **Is each piece in the right place?** Each concern has one home: the
+   narrowest scope that serves all its callers, as close as possible to where
+   its data originates. Look for:
+   - domain detail in shared code, including an option only one or two callers
+     use
+   - a special case layered on shared code, a rule a consumer computes that the
+     data's owner should serve, or state added downstream to work around a
+     problem, with the deeper fix named
+   - a function that does two jobs, where the second belongs to its caller
+   - a new module for a concept an existing module already holds
+   - a helper away from its siblings
+   - a function public only because its tests call it
+   - a change in the wrong commit
+
+   Trim code and keys nothing uses, unless there's evidence it's planned: the
+   user said so, or a doc, ticket, TODO or commit message names the need. Keep
+   planned code. When code looks built for a later need but has no evidence
+   either way, ask the user.
+
 7. **What do consumers of the changed surface send and expect?** For each
    changed API, schema, argument or output, including in other repos, check that
    its consumers still work with what it now accepts and returns.
@@ -160,6 +198,7 @@ instructions word for word:
   line, stop and return it to the main agent rather than guess.
 - After the rebuild, the new tip's tree must equal the tested tree. Read the
   diff of every regenerated artifact; only the intended changes may appear.
+- Moving a change between commits moves its tests with it.
 - Note every observable behavior change.
 - When a change makes the message of the commit it lands in inaccurate, update
   that message.
