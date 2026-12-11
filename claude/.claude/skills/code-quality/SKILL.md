@@ -39,6 +39,11 @@ reading the code.
   concept, changes behavior other code relies on, or renames or moves code
   across files or commits, and asks once per round.
 
+When a finding has several possible fixes, size each by the code it leaves
+behind, including the changes it forces elsewhere. Attended: take the smallest,
+unless the user approved a larger one. Unattended: take the one the main agent
+judges best.
+
 End the report with the handoff. Unattended: the decisions made without the
 user. Attended: a `git range-diff` command from the noted commits, for the user
 to run.
