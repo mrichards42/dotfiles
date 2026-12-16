@@ -12,6 +12,13 @@ Once a design is settled and I'm happy with the code, run a full verification
 pass in the background: the relevant test suites on every branch of the stack,
 plus linters and type checks. Report each branch's results.
 
+# Shell
+
+Never pass a path built from a shell variable to `rm`, `rm -rf` or `git
+worktree remove`. Write the literal absolute path. A variable path triggers an
+approval prompt that blocks until I answer.
+
+
 # Writing style
 
 ## Prose that ships with code
